@@ -1,0 +1,7 @@
+name: hermes-media-reader
+version: 0.1.0
+manifest_version: 1
+author: Yuno & Mizuki Akiyama (AI)
+description: Read local audio in clips and omit older audio from Responses and Chat Completions requests.
+provides_middleware: [llm_request]
+provides_tools: [media_info, audio_read]
