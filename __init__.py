@@ -66,7 +66,10 @@ class MissingMediaTool(RuntimeError):
     pass
 
 
-def run_media(path, task_id, mode, start=0, length=0):
+PROFILES = {'music': ('2', '44100', '192k'), 'speech': ('1', '24000', '64k')}
+
+
+def run_media(path, task_id, mode, start=0, length=0, encoding=None):
     from tools.builtin.files import tool as files
     if not isinstance(path, str) or not path.startswith('/') or '\x00' in path:
         raise ValueError('Absolute path required')
@@ -77,7 +80,7 @@ def run_media(path, task_id, mode, start=0, length=0):
     code = base64.b64encode(script).decode('ascii')
 
     def execute(name, action):
-        payload = json.dumps([name, action, start, length]).encode()
+        payload = json.dumps([name, action, start, length, encoding]).encode()
         arg = base64.b64encode(payload).decode('ascii')
         cmd = f"python3 -I -c \"import base64;exec(base64.b64decode('{code}'))\" {arg}"
         result = ops._exec(cmd, timeout=55)
@@ -135,6 +138,9 @@ def media_info(args, **kwargs):
 
 def audio_read(args, **kwargs):
     try:
+        profile = args.get('profile', 'music')
+        if not isinstance(profile, str) or profile not in PROFILES:
+            return json.dumps({'error': 'Expected profile: music or speech.'})
         start, length = float(args.get('start', 0)), float(args.get('duration', 300))
         if not math.isfinite(start) or start < 0 or not 0 < length <= 300:
             return json.dumps({'error': 'Require start >= 0 and 0 < duration <= 300 seconds.'})
@@ -144,7 +150,7 @@ def audio_read(args, **kwargs):
         if start >= total:
             return json.dumps({'error': 'Start is past end of audio.'})
         end = min(total, start + length)
-        clip = run_media(path, kwargs.get('task_id'), 'clip', offset + start, end-start)
+        clip = run_media(path, kwargs.get('task_id'), 'clip', offset + start, end-start, PROFILES[profile])
         if not clip:
             raise ValueError('No samples')
         label = f'Audio {start:.3f}–{end:.3f}s of {total:.3f}s. ' + ('EOF' if end >= total else f'Next start: {end}')
@@ -164,7 +170,9 @@ def register(ctx):
         (audio_read, 'Include one audio excerpt as native audio input in the next model request. For long recordings, record notes before calling again; earlier audio is omitted. Times in seconds.')]:
         props = {'path': {'type': 'string', 'description': 'Absolute path in the current task environment'}}
         if handler is audio_read:
-            props.update(start={'type': 'number', 'minimum': 0, 'default': 0},
+            props.update(profile={'type': 'string', 'enum': list(PROFILES), 'default': 'music',
+                                  'description': 'Stereo music by default; use speech for compact mono voice recordings.'},
+                         start={'type': 'number', 'minimum': 0, 'default': 0},
                          duration={'type': 'number', 'exclusiveMinimum': 0, 'maximum': 300, 'default': 300})
         name = handler.__name__
         ctx.register_tool(name=name, toolset='media_reader', handler=handler,

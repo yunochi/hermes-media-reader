@@ -1,7 +1,7 @@
 import base64, json, os, stat, subprocess, sys
 from pathlib import Path
 
-path, mode, start, length = json.loads(base64.b64decode(sys.argv[1]))
+path, mode, start, length, encoding = json.loads(base64.b64decode(sys.argv[1]))
 source = Path(path).resolve(strict=True)
 if not source.is_file():
     sys.exit(2)
@@ -17,9 +17,10 @@ if mode == 'info':
     cmd = ['ffprobe', *common, '-select_streams','a:0','-show_entries',
            'stream=codec_name,channels,sample_rate,start_time,duration:format=nb_streams,start_time,duration','-of','json','-i',str(target)]
 else:
+    channels, rate, bitrate = encoding
     cmd = ['ffmpeg', *common, '-ss',str(start),'-i',str(target),'-t',str(length),
-           '-map','0:a:0','-map_metadata','-1','-ac','1','-ar','24000','-c:a','libmp3lame',
-           '-b:a','64k','-abort_on','empty_output','-f','mp3','pipe:1']
+           '-map','0:a:0','-map_metadata','-1','-ac',channels,'-ar',rate,'-c:a','libmp3lame',
+           '-b:a',bitrate,'-abort_on','empty_output','-f','mp3','pipe:1']
 try:
     data = subprocess.check_output(cmd,pass_fds=(fd,),stdin=subprocess.DEVNULL,timeout=45)
 except FileNotFoundError:

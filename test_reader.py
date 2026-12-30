@@ -124,6 +124,17 @@ class Test(unittest.TestCase):
             raw = base64.b64decode(r['content'][1]['input_audio']['data'])
             pcm = subprocess.check_output(['ffmpeg','-v','error','-i','pipe:0','-f','s16le','-ac','1','-ar','16000','pipe:1'],input=raw)
             self.assertAlmostEqual(len(pcm)/32000,1,delta=.15)
+            for options, expected in [({}, ('44100', 2, '192000')),
+                                      ({'profile':'music'}, ('44100', 2, '192000')),
+                                      ({'profile':'speech'}, ('24000', 1, '64000'))]:
+                result = mod['audio_read']({**args, **options}) if options else r
+                clip = base64.b64decode(result['content'][1]['input_audio']['data'])
+                probe = subprocess.check_output(['ffprobe','-v','error','-show_entries',
+                    'stream=codec_name,sample_rate,channels,bit_rate','-of','json','pipe:0'],input=clip)
+                stream = json.loads(probe)['streams'][0]
+                self.assertEqual(stream['codec_name'], 'mp3')
+                self.assertEqual((stream['sample_rate'],stream['channels'],stream['bit_rate']), expected)
+            self.assertIn('profile', json.loads(mod['audio_read'](dict(args,profile='other')))['error'])
             req = dict(input=wire([u,call('a'),dict(out('a'),content=r['content'])]))
             with patch.object(p,'_delivery_manager',return_value=m):
                 result=apply_llm_request_middleware(req,provider='openai-codex',api_mode='codex_responses')
