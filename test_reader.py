@@ -142,6 +142,10 @@ class Test(unittest.TestCase):
                 self.assertEqual(str(result.payload).count('input_audio'),1)
                 self.assertIn('audio_url',result.payload['input'][-1]['output'][-1])
                 self.assertEqual(str(req).count('input_audio'),2)
+            # Cover art can put the container start 1 us before the audio.
+            with patch.dict(mod['audio_read'].__globals__, probe=lambda *_: (dict(duration=2), 0.025057 - 0.025056)):
+                tiny_offset = mod['audio_read'](dict(args, start=0, duration=1))
+            self.assertTrue(_is_multimodal_tool_result(tiny_offset), str(tiny_offset)[:100])
             video = str(Path(d, 'delayed.mov'))
             subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=s=32x32:d=5',
                             '-itsoffset','2','-f','lavfi','-i','sine=duration=2',

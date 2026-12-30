@@ -18,7 +18,8 @@ if mode == 'info':
            'stream=codec_name,channels,sample_rate,start_time,duration:format=nb_streams,start_time,duration','-of','json','-i',str(target)]
 else:
     channels, rate, bitrate = encoding
-    cmd = ['ffmpeg', *common, '-ss',str(start),'-i',str(target),'-t',str(length),
+    # FFmpeg time options reject scientific notation for small offsets.
+    cmd = ['ffmpeg', *common, '-ss',f'{start:.6f}','-i',str(target),'-t',f'{length:.6f}',
            '-map','0:a:0','-map_metadata','-1','-ac',channels,'-ar',rate,'-c:a','libmp3lame',
            '-b:a',bitrate,'-abort_on','empty_output','-f','mp3','pipe:1']
 try:
