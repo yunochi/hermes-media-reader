@@ -2,6 +2,8 @@
 
 Linux, Hermes v1.1.2, ffmpeg (libmp3lame) and ffprobe. Run `python -B test_reader.py -v` in the Hermes environment. From this directory run `sh install.sh` (copy only, refuses overwrite), `hermes plugins enable hermes-media-reader`, then restart the affected Hermes clients. Disable with `hermes plugins disable hermes-media-reader` and restart.
 
+Run `sh install.sh --update` to overwrite `__init__.py`, `worker.py`, `plugin.yaml` and `README.md` without a backup, then restart the affected clients. Other files and plugin enablement are left alone.
+
 ## FFmpeg dependencies
 
 Install FFmpeg in the **task environment** (inside the container or remote machine if applicable). `media_info` needs `ffprobe`; `audio_read` needs both `ffprobe` and `ffmpeg` with the `libmp3lame` encoder. The request filter needs neither executable. Nothing is installed automatically.
